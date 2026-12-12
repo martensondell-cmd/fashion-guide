@@ -11,7 +11,7 @@ Gör korta videoklipp i 9:16 av plagg och outfits för appen The Fashion Stylist
 |---|---|---|
 | `flatlay` | Gratis | Outfitens frilagda plagg (`bild_fri`) flyger in ett i taget i takt med musiken och lägger sig som en flatlay med titel och pris. Plaggen återges exakt. |
 | `plagg` | Gratis | Ett plagg: långsam zoom på produktbilden (`bild`) med namn, märke och pris (röd prislapp vid rea). |
-| `fashn` | Betalt, cirka 0,40 USD per klipp | FASHN Agent Images sätter upp till 6 plagg på en AI-modell (1k, 9:16), sedan image-to-video 5 s i 720p. Klippet får etiketten "AI-genererad". |
+| `fashn` | Betalt, cirka 11 FASHN-krediter (≈0,80 USD) per klipp | FASHN-kopplingen (`generate_images` + `generate_videos`) sätter upp till 6 plagg på en AI-modell (1k, 9:16) och gör 5 s video i 720p. Klippet får etiketten "AI-genererad". Reservväg: läget `fashn` i skriptet med `FASHN_API_KEY`. |
 
 Alla klipp: 1080×1920, H.264, CRF 23 med tak 4 Mbit/s (högst cirka 7,5 MB för 15 s), AAC 128k om musik anges, fade in/ut på ljudet.
 
@@ -24,7 +24,9 @@ Samma fält för båda profilerna; för andra profiler än "jag" ligger dokument
 - `outfits/<id>.video_ai` – `true` när klippet är AI-genererat (visar etiketten "AI-genererad").
 - `outfits/<id>.video_still` – asset-id för FASHN:s stillbild (valfritt).
 - `outfits/<id>.veckans` – ISO-vecka, t.ex. `"2026-W50"`. Looks med aktuell vecka visas överst på Idag under "Veckans look".
+- `outfits/<id>.video_fashn_url`, `video_fashn_still_url`, `video_fashn_utgar`, `video_krediter` – FASHN-länkar när klippet inte kunde sparas i appen (giltiga 3 dagar).
 - `forslag/<id>.video`, `video_typ` (`"plagg"` | `"fashn"`), `video_ai` – samma för enskilda plagg.
+- `forslag/<id>.bild_url` – butikens publika bildadress, indata till FASHN.
 
 Appen (index.html): funktionerna `vid()`, `veckaNu()` och visningen i `outfitScr`, `pinOutfit`, `plaggScr`, `pinPlagg` och `vIdag`. I flödet visas ett stillastående klipp med ▶; i närbilden spelas det upp ljudlöst i loop med kontroller. Användare med "minska rörelse" får ingen autouppspelning.
 
@@ -39,9 +41,10 @@ Saknas musik blir klippen ljudlösa.
 ## Inkoppling och förutsättningar
 
 - **Suno:** egen koppling på claude.ai: Anpassa → Kopplingar → + → Lägg till egen koppling, namn "Suno", URL `https://api.suno.com/mcp`, logga in med Suno-kontot. Kräver inga nycklar.
-- **FASHN:** konto på fashn.ai, köpta krediter, API-nyckel som miljövariabeln `FASHN_API_KEY` i molnmiljöns inställningar (aldrig i chatten eller repot).
-- **Nätverk:** tillåt `api.fashn.ai`, `cdn.fashn.ai` och `media.fashn.ai` under Inställningar → Funktioner på claude.ai. Tills dess svarar proxyn 403 och `fashn`-läget avbryts med ett tydligt felmeddelande.
-- **Tak:** högst 5 FASHN-klipp per profil och vecka (cirka 2 USD i veckan för två profiler). Ändras bara av Mårten.
+- **FASHN:** egen koppling på claude.ai, URL `https://api.fashn.ai/mcp`, OAuth (ansluten 12 dec). Drar API-krediter (provklipp 12 dec: bild 1 + video 10 krediter). Indata: butikernas publika bild-URL:er (`forslag.bild_url`) eller base64-data-URI.
+- **Nätverk:** resultaten levereras på `media.fashn.ai`/`cdn.fashn.ai` och raderas efter 3 dagar. Domänerna måste tillåtas under Inställningar → Funktioner för att klippen ska kunna sparas i appen; annars sparas länken i `video_fashn_url` med `video_fashn_utgar`.
+- **Kopplingar i körningen:** FASHN och Suno måste finnas i den schemalagda uppgiftens egna kopplingar.
+- **Tak:** högst 2 FASHN-klipp per profil och ISO-vecka (Mårtens beslut 12 dec, cirka 3 USD i veckan för två profiler). Under 15 krediter görs inga FASHN-klipp. Ändras bara av Mårten.
 
 ## Så snappas den upp av körningar
 
@@ -49,7 +52,7 @@ Den schemalagda uppgiften "The Fashion Stylist · daglig jakt" (`trig_01SuDK2cEL
 
 1. Väljer veckans looks (`veckans`) per profil på måndagar, eller om veckan saknar sådana.
 2. Gör `flatlay`-klipp av nya outfits och `plagg`-klipp av nya rea- eller kvalitetsplagg, gratis.
-3. Gör `fashn`-klipp av veckans looks om `FASHN_API_KEY` finns och `api.fashn.ai` svarar, inom taket. Annars `flatlay` och en rad i dagboken.
+3. Gör `fashn`-klipp av veckans looks via FASHN-kopplingen, inom taket. Annars `flatlay` och en rad i dagboken om vad som saknas.
 4. Laddar upp klippen med `upload_asset` och sätter fälten ovan.
 
 Körningens feature-kontroll jämför appens fält med prompten och skriver i dagboken om något nytt saknas.
